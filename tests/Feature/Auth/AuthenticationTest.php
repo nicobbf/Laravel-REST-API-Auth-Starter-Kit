@@ -2,10 +2,10 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+
 use function Pest\Laravel\assertDatabaseCount;
 
 pest()->use(RefreshDatabase::class);
-
 
 // ─── Login ───────────────────────────────────────────────────────────────────
 
@@ -32,6 +32,33 @@ test('login fails with wrong password', function () {
         ->assertJsonPath('success', false);
 });
 
+test('login validation rejects missing or malformed credentials', function (array $payload, string $field) {
+    $this->postJson('/api/auth/login', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+})->with([
+    'missing email' => [['password' => 'secret123'], 'email'],
+    'malformed email' => [['email' => 'not-an-email', 'password' => 'secret123'], 'email'],
+    'missing password' => [['email' => 'user@example.com'], 'password'],
+]);
+
+test('login revokes all existing tokens under the single-session policy', function () {
+    $user = User::factory()->create(['password' => bcrypt('secret123')]);
+    $user->createToken('old-mobile-token');
+    $user->createToken('old-browser-token');
+
+    $this->postJson('/api/auth/login', [
+        'email' => $user->email,
+        'password' => 'secret123',
+    ])->assertOk();
+
+    assertDatabaseCount('personal_access_tokens', 1);
+    $this->assertDatabaseHas('personal_access_tokens', [
+        'tokenable_id' => $user->id,
+        'name' => 'api-token',
+    ]);
+});
+
 // ─── Logout ──────────────────────────────────────────────────────────────────
 
 test('authenticated user can logout', function () {
@@ -46,6 +73,26 @@ test('authenticated user can logout', function () {
     assertDatabaseCount('personal_access_tokens', 0);
 });
 
+test('logout revokes only the token used for the request', function () {
+    $user = User::factory()->create();
+    $firstToken = $user->createToken('first-token')->plainTextToken;
+    $secondToken = $user->createToken('second-token')->plainTextToken;
+
+    $this->withToken($secondToken)
+        ->postJson('/api/auth/logout')
+        ->assertOk();
+
+    assertDatabaseCount('personal_access_tokens', 1);
+    $this->assertDatabaseHas('personal_access_tokens', [
+        'tokenable_id' => $user->id,
+        'name' => 'first-token',
+    ]);
+});
+
+test('unauthenticated user cannot logout', function () {
+    $this->postJson('/api/auth/logout')
+        ->assertUnauthorized();
+});
 
 // ─── Me ──────────────────────────────────────────────────────────────────────
 

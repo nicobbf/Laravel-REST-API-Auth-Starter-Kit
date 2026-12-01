@@ -5,10 +5,8 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
-use function Pest\Laravel\assertDatabaseHas;
 
 pest()->use(RefreshDatabase::class);
-
 
 // ─── Verify Email ────────────────────────────────────────────────────────────
 
@@ -67,6 +65,37 @@ test('verify email fails when already verified', function () {
         ->assertStatus(302);
 });
 
+test('verification link fails when it has expired', function () {
+    $user = User::factory()->unverified()->create();
+
+    $verificationUrl = URL::temporarySignedRoute(
+        'verification.verify',
+        now()->subMinute(),
+        [
+            'id' => $user->getKey(),
+            'hash' => sha1($user->getEmailForVerification()),
+        ]
+    );
+
+    $this->get($verificationUrl)->assertForbidden();
+
+    $user->refresh();
+    expect($user->hasVerifiedEmail())->toBeFalse();
+});
+
+test('verification link rejects an unknown user', function () {
+    $unknownId = 999999;
+    $verificationUrl = URL::temporarySignedRoute(
+        'verification.verify',
+        now()->addMinutes(60),
+        [
+            'id' => $unknownId,
+            'hash' => sha1('unknown@example.com'),
+        ]
+    );
+
+    $this->get($verificationUrl)->assertNotFound();
+});
 
 // ─── Resend Verification Email ───────────────────────────────────────────────
 
@@ -92,4 +121,9 @@ test('resend verification fails when already verified', function () {
         ->postJson('/api/auth/email/verification-notification')
         ->assertStatus(422)
         ->assertJsonPath('success', false);
+});
+
+test('unauthenticated user cannot resend verification email', function () {
+    $this->postJson('/api/auth/email/verification-notification')
+        ->assertUnauthorized();
 });
