@@ -8,22 +8,29 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
 
-    // Public routes
-    Route::post('/register', RegisterUserController::class);
+
+    // Authentication routes
     Route::post('/login', [AuthenticatedSessionController::class, 'login']);
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/logout', [AuthenticatedSessionController::class, 'logout']);
+        Route::get('/me', [AuthenticatedSessionController::class, 'me']);
+    });
+
+    // Registration route
+    Route::post('/register', RegisterUserController::class);
+
+    // Password routes
     Route::post('/forgot-password', [PasswordController::class, 'forgotPassword']);
     Route::post('/reset-password', [PasswordController::class, 'resetPassword']);
 
+    // Email verification routes
     // Email verification (signed URL — no auth token required, but user must be identified)
     Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verifyEmail'])
         ->middleware(['signed'])
         ->name('verification.verify');
-
-    // Protected routes
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::post('/logout', [AuthenticatedSessionController::class, 'logout']);
-        Route::get('/me', [AuthenticatedSessionController::class, 'me']);
-        Route::post('/email/verification-notification', [EmailVerificationController::class, 'resendVerification'])
-            ->middleware('throttle:6,1');
-    });
+    Route::post(
+        '/email/verification-notification',
+        [EmailVerificationController::class, 'resendVerification']
+    )
+        ->middleware(['auth:sanctum', 'throttle:6,1']);
 });
