@@ -37,10 +37,11 @@ test('register fails with duplicate email', function () {
         'password_confirmation' => 'password123',
     ])
         ->assertStatus(422)
-        ->assertJsonPath('success', false);
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('errors.email.0', 'This email address is already registered.');
 });
 
-test('registration validation rejects invalid payloads', function (array $overrides, string $field) {
+test('registration validation rejects invalid payloads', function (array $overrides, string $field, string $message) {
     $payload = array_merge([
         'name' => 'Jane Doe',
         'email' => 'jane@example.com',
@@ -50,16 +51,17 @@ test('registration validation rejects invalid payloads', function (array $overri
 
     $this->postJson('/api/auth/register', $payload)
         ->assertUnprocessable()
-        ->assertJsonValidationErrors($field);
+        ->assertJsonValidationErrors([$field => $message]);
 })->with([
-    'missing name' => [['name' => ''], 'name'],
-    'malformed email' => [['email' => 'not-an-email'], 'email'],
+    'missing name' => [['name' => ''], 'name', 'Name is required.'],
+    'malformed email' => [['email' => 'not-an-email'], 'email', 'Please enter a valid email address.'],
     'short password' => [
         [
             'password' => 'short',
             'password_confirmation' => 'short',
         ],
         'password',
+        'Password must be at least 8 characters.',
     ],
     'password mismatch' => [
         [
@@ -67,6 +69,7 @@ test('registration validation rejects invalid payloads', function (array $overri
             'password_confirmation' => 'different123',
         ],
         'password',
+        'Password confirmation does not match.',
     ],
 ]);
 

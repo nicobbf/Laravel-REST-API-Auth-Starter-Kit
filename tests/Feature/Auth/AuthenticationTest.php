@@ -29,17 +29,28 @@ test('login fails with wrong password', function () {
         'password' => 'wrongpassword',
     ])
         ->assertStatus(422)
-        ->assertJsonPath('success', false);
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('errors.password.0', 'Password is incorrect.');
 });
 
-test('login validation rejects missing or malformed credentials', function (array $payload, string $field) {
+test('login fails when email is not registered', function () {
+    $this->postJson('/api/auth/login', [
+        'email' => 'missing@example.com',
+        'password' => 'secret123',
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('errors.email.0', 'Email address is not registered.');
+});
+
+test('login validation rejects missing or malformed credentials', function (array $payload, string $field, string $message) {
     $this->postJson('/api/auth/login', $payload)
         ->assertUnprocessable()
-        ->assertJsonValidationErrors($field);
+        ->assertJsonValidationErrors([$field => $message]);
 })->with([
-    'missing email' => [['password' => 'secret123'], 'email'],
-    'malformed email' => [['email' => 'not-an-email', 'password' => 'secret123'], 'email'],
-    'missing password' => [['email' => 'user@example.com'], 'password'],
+    'missing email' => [['password' => 'secret123'], 'email', 'Email address is required.'],
+    'malformed email' => [['email' => 'not-an-email', 'password' => 'secret123'], 'email', 'Please enter a valid email address.'],
+    'missing password' => [['email' => 'user@example.com'], 'password', 'Password is required.'],
 ]);
 
 test('login revokes all existing tokens under the single-session policy', function () {
