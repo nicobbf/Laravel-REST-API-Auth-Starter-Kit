@@ -41,7 +41,42 @@ class AppServiceProvider extends ServiceProvider
             $openApi->secure(
                 SecurityScheme::http('bearer')
                     ->as('sanctum')
-                    ->setDescription('Use a Sanctum personal access token as a bearer token.')
+                    ->setDescription(<<<'MARKDOWN'
+                        Use a Sanctum personal access token. Get one from `POST /api/auth/register` or `POST /api/auth/login`, then copy the `data.token` value from the JSON response.
+
+                        Send it with every protected request in the `Authorization` header:
+
+                        ```http
+                        Authorization: Bearer <your-token>
+                        ```
+
+                        For example, get the authenticated profile:
+
+                        ```bash
+                        curl -X GET 'http://localhost:8000/api/auth/me' \
+                          -H 'Accept: application/json' \
+                          -H 'Authorization: Bearer <your-token>'
+                        ```
+
+                        JavaScript example:
+
+                        ```javascript
+                        const token = "<your-token>";
+
+                        const response = await fetch("http://localhost:8000/api/auth/me", {
+                          headers: {
+                            Accept: "application/json",
+                            Authorization: `Bearer ${token}`,
+                          },
+                        });
+
+                        const result = await response.json();
+                        console.log(result);
+                        ```
+
+                        Replace `<your-token>` with the actual token and keep it secret. Call `POST /api/auth/logout` with the token to revoke it.
+                        MARKDOWN
+                    )
                     ->default()
             );
         });

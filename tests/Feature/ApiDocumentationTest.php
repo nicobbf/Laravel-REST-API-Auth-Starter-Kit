@@ -15,6 +15,16 @@ test('generated API documentation defines bearer authentication', function () {
             'scheme' => 'bearer',
         ]);
 
+    expect($document['components']['securitySchemes']['sanctum']['description'] ?? null)
+        ->toContain(
+            'data.token',
+            'Authorization: Bearer <your-token>',
+            'http://localhost:8000/api/auth/me',
+            'fetch("http://localhost:8000/api/auth/me"',
+            'Authorization: `Bearer ${token}`',
+            'POST /api/auth/logout',
+        );
+
     expect($document['security'] ?? null)
         ->toContain(['sanctum' => []]);
 
