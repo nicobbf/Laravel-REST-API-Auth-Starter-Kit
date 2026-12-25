@@ -8,9 +8,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
 
-
     // Authentication routes
-    Route::post('/login', [AuthenticatedSessionController::class, 'login']);
+    Route::post('/login', [AuthenticatedSessionController::class, 'login'])->middleware('throttle:5,1');
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthenticatedSessionController::class, 'logout']);
         Route::get('/me', [AuthenticatedSessionController::class, 'me']);

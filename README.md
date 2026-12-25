@@ -78,7 +78,7 @@ All routes are prefixed with `/api/auth`.
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
 | `POST` | `/register` | Public | Create a user and issue a token |
-| `POST` | `/login` | Public | Authenticate and issue a token |
+| `POST` | `/login` | Public | Authenticate and issue a token; limited to 5 requests per minute per IP |
 | `POST` | `/logout` | Bearer token | Revoke the current token |
 | `GET` | `/me` | Bearer token | Return the authenticated user |
 | `POST` | `/forgot-password` | Public | Send a password reset link |
@@ -118,7 +118,7 @@ Successful responses use `success`, `message`, and `data`:
 }
 ```
 
-Errors use `success`, `message`, and `errors`. Validation failures normally return HTTP `422`; authentication failures return HTTP `401`.
+Errors use `success`, `message`, and `errors`. Validation failures normally return HTTP `422`; authentication failures return HTTP `401`; rate-limited requests return HTTP `429`.
 
 ```json
 {

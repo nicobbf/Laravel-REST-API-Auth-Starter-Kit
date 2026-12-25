@@ -43,6 +43,24 @@ test('login fails when email is not registered', function () {
         ->assertJsonPath('errors.email.0', 'Email address is not registered.');
 });
 
+test('login is throttled after five attempts from the same IP', function () {
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        $this->postJson('/api/auth/login', [
+            'email' => 'missing@example.com',
+            'password' => 'secret123',
+        ])->assertUnprocessable();
+    }
+
+    $this->postJson('/api/auth/login', [
+        'email' => 'missing@example.com',
+        'password' => 'secret123',
+    ])
+        ->assertTooManyRequests()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'Too many requests. Please try again later.')
+        ->assertHeader('Retry-After');
+});
+
 test('login validation rejects missing or malformed credentials', function (array $payload, string $field, string $message) {
     $this->postJson('/api/auth/login', $payload)
         ->assertUnprocessable()
