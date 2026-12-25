@@ -29,7 +29,7 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Create the database named `laravel_backend_starter_kit`, then set `DB_*` values in `.env` to match your database. The example config uses MySQL on `127.0.0.1:3306` with username `root` and password `secret`.
+Create a MySQL database named `laravel_backend_starter_kit`, then set `DB_*` in `.env` to match your database. The example config uses MySQL on `127.0.0.1:3306` with username `root` and password `secret`.
 
 Run migrations and start the development server:
 
@@ -39,6 +39,8 @@ php artisan serve
 ```
 
 The API base URL is `http://localhost:8000/api`. Mail uses Laravel's `log` driver by default, so reset and verification messages are written to `storage/logs/laravel.log`. Set `FRONTEND_URL` to the origin of your frontend; links are generated for its `/reset-password` route and signed verification URL.
+
+Interactive API documentation is available at `http://localhost:8000/docs/api`.
 
 ## Docker
 
@@ -67,6 +69,8 @@ docker compose exec app php artisan migrate
 
 The API is available at `http://localhost:8001/api`. Stop the services with `docker compose down`. To also delete the database volume, run `docker compose down -v`.
 
+Interactive API documentation is available at `http://localhost:8001/docs/api`. See [README.Docker.md](README.Docker.md) for the Docker setup and common commands.
+
 ## Authentication endpoints
 
 All routes are prefixed with `/api/auth`.
@@ -84,6 +88,48 @@ All routes are prefixed with `/api/auth`.
 
 Protected endpoints require `Authorization: Bearer <token>`.
 
+### Validation
+
+| Endpoint | Required fields | Additional rules |
+| --- | --- | --- |
+| `POST /auth/register` | `name`, `email`, `password`, `password_confirmation` | Name up to 255 characters; valid, unique email; password at least 8 characters |
+| `POST /auth/login` | `email`, `password` | Valid email format |
+| `POST /auth/forgot-password` | `email` | Valid email format |
+| `POST /auth/reset-password` | `email`, `token`, `password`, `password_confirmation` | Password at least 8 characters |
+
+### Response format
+
+Successful responses use `success`, `message`, and `data`:
+
+```json
+{
+  "success": true,
+  "message": "Login successful.",
+  "data": {
+    "user": {
+      "id": 1,
+      "name": "Jane Doe",
+      "email": "jane@example.com",
+      "email_verified": false,
+      "created_at": "2026-12-25T08:59:29.000000Z"
+    },
+    "token": "1|examplePlainTextToken"
+  }
+}
+```
+
+Errors use `success`, `message`, and `errors`. Validation failures normally return HTTP `422`; authentication failures return HTTP `401`.
+
+```json
+{
+  "success": false,
+  "message": "The given data was invalid.",
+  "errors": {
+    "email": ["Please enter a valid email address."]
+  }
+}
+```
+
 ### Example: register
 
 ```bash
@@ -94,6 +140,22 @@ curl -X POST http://localhost:8000/api/auth/register \
 ```
 
 Use the returned `data.token` as the bearer token for protected endpoints. Request validation and response fields are defined by the Form Requests, API Resource, and `ApiResponse` helper in `app/`.
+
+### Example: login and access the profile
+
+```bash
+TOKEN=$(curl -sS -X POST http://localhost:8000/api/auth/login \
+  -H 'Accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"jane@example.com","password":"password"}' |
+  php -r '$response = json_decode(stream_get_contents(STDIN), true); echo $response["data"]["token"] ?? "";')
+
+curl -sS http://localhost:8000/api/auth/me \
+  -H 'Accept: application/json' \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Logging in revokes the user's existing API tokens. Password reset also revokes all tokens. Logout revokes only the token used for the logout request.
 
 ## Configuration
 

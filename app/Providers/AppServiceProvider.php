@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Database\Eloquent\Model;
@@ -30,16 +32,27 @@ class AppServiceProvider extends ServiceProvider
 
         $this->overridePasswordResetUrl();
         $this->overrideEmailVerificationUrl();
+        $this->configureApiDocumentation();
     }
 
-
+    private function configureApiDocumentation(): void
+    {
+        Scramble::afterOpenApiGenerated(function ($openApi): void {
+            $openApi->secure(
+                SecurityScheme::http('bearer')
+                    ->as('sanctum')
+                    ->setDescription('Use a Sanctum personal access token as a bearer token.')
+                    ->default()
+            );
+        });
+    }
 
     private function overridePasswordResetUrl(): void
     {
         ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {
-            return config('app.frontend_url') . '/reset-password'
-                . '?token=' . $token
-                . '&email=' . urlencode($notifiable->getEmailForPasswordReset());
+            return config('app.frontend_url').'/reset-password'
+                .'?token='.$token
+                .'&email='.urlencode($notifiable->getEmailForPasswordReset());
         });
     }
 
